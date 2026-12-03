@@ -1178,6 +1178,15 @@ button:disabled,button[aria-busy="true"]{opacity:.6;cursor:progress}
 tr.final-champ td{font-weight:800}
 @media (max-width:480px){.final-box{padding:14px 10px}.final-head h3{font-size:15px}}
 </style>
+<style>
+/* Consistent Game History result order, including zero contributions. */
+#history .hist-result{padding:7px 0;font-size:12.5px;line-height:1.5}
+#history .hist-result+.hist-result{border-top:1px solid var(--border)}
+#history .hist-result-player{font-weight:700;margin-bottom:3px}
+#history .hist-result-values{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 0;font-variant-numeric:tabular-nums}
+#history .hist-result-metric{white-space:nowrap}
+#history .hist-result-metric+.hist-result-metric::before{content:" · ";white-space:pre;color:var(--muted);padding:0 5px}
+</style>
 </head>
 <body>
 
@@ -2870,9 +2879,14 @@ function renderLeaderboard(stats){const arr=Object.values(stats).sort((a,b)=>b.p
   $("#poBanner").querySelector("span").innerHTML=_fz
     ? "<b>Survivor Final started</b> — standings frozen on "+esc(fmtDate(_fz.frozenAt))+". Bonus shots: "+(alloc.length?alloc.join(", "):"none")+" (usable before any 6-hole stage)."
     : "<b>Projected bonus shots for the Survivor Final:</b> if the season ended today, "+(alloc.length?alloc.join(", "):"no bonus shots are configured")+" — usable before any of the three 6-hole stages on Island Masters Day 1.";}
+/* Game History: always show gross score, points and the entered EUR contribution.
+   GameDays.Money (r.money) remains the source of truth; no cash entries are added twice. */
+function historyEuro(value){
+  return new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR",minimumFractionDigits:2,maximumFractionDigits:2}).format(num(value));
+}
 function renderHistory(){const tb=$("#history tbody");const sorted=visibleGameDays().slice().sort((a,b)=>b.date.localeCompare(a.date));
   tb.innerHTML=sorted.length?sorted.map(g=>`<tr><td>${fmtDate(g.date)}</td><td><span class="pill ${g.isPlayoff?'po':''}">${esc(g.isPlayoff?(imDay(g)?('🏝️ IM Day '+imDay(g)+(isFinalRound(g)?(Number(g.playoffDay)===1&&!(storedFinal(seasonOf(g))&&!storedFinal(seasonOf(g)).stages&&finalRoundGame(seasonOf(g),2))?' · Survivor Final':' · Final'):'')):'🏝️ '+g.mode):g.mode)}</span></td><td>${g.course?esc(g.course):'–'}</td><td>${g.indivCounts?'✔ yes':'–'}</td>
-    <td>${g.rows.map(r=>{const b=finalBonus(g,r.player);return `<div style="font-size:12.5px"><span class="player-dot" style="background:${playerColor(r.player)}"></span> ${esc(r.player)}: ${r.strokes!==null?fmtPar(r.strokes)+(b?` (−${b})`:'')+' · ':''}${fmtNum(r.points,2)} pts${r.money?' · '+fmtMoney(r.money):''}</div>`;}).join("")}</td>
+    <td>${g.rows.map(r=>{const b=finalBonus(g,r.player);const hasScore=r.strokes!==null&&r.strokes!==undefined&&r.strokes!=="";return `<div class="hist-result"><div class="hist-result-player"><span class="player-dot" style="background:${playerColor(r.player)}"></span> ${esc(r.player)}</div><div class="hist-result-values"><span class="hist-result-metric">Gross Score: <strong>${hasScore?fmtPar(r.strokes):'–'}</strong></span><span class="hist-result-metric">${fmtNum(r.points,2)} pts</span><span class="hist-result-metric" title="Einzahlung" aria-label="Einzahlung: ${historyEuro(r.money)}">${historyEuro(r.money)}</span></div>${b?`<div class="small-muted">Final-Bonus: −${b} Schläge</div>`:''}</div>`;}).join("")}</td>
     <td class="hist-actions-cell">${isViewingCurrent()?`<div class="hist-actions"><button class="btn-outline btn-sm" onclick="editGame(${jsArg(g.id)})" aria-label="Edit game day ${esc(fmtDate(g.date))}">✏️</button><button class="btn-red btn-sm" onclick="deleteGame(${jsArg(g.id)})" aria-label="Delete game day ${esc(fmtDate(g.date))}">🗑️</button></div>`:'<span class="small-muted" title="Archived season — read-only">🔒</span>'}</td></tr>`).join(""):`<tr><td colspan="6" style="color:var(--muted)">No game days yet.</td></tr>`;}
 /* ---- Single source of truth for "outstanding payment" ----
    A cash-in is an OPEN (outstanding) payment when it is money coming IN,
